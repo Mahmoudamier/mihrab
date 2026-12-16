@@ -622,7 +622,7 @@ class TestSourceHygiene(unittest.TestCase):
 
     def test_runtime_dependencies_are_declared(self):
         text = (self.ROOT / "requirements.txt").read_text(encoding="utf-8")
-        for package in ("PySide6", "cryptography", "hijridate"):
+        for package in ("PySide6", "cryptography", "hijridate", "tzdata"):
             self.assertIn(package, text, f"{package} missing from requirements.txt")
 
     def test_build_script_publishes_root_installer(self):

@@ -2,6 +2,8 @@
 PySide6==6.12.0
 cryptography>=42.0
 hijridate==2.3.0
+# IANA time-zone database for zoneinfo on Windows (no system tz database there).
+tzdata>=2024.1; sys_platform == "win32"
 
 # Optional: Windows Location Services support (used by "detect my location").
 # The app degrades gracefully with a manual city picker if these are missing.

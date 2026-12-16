@@ -23,6 +23,11 @@ datas = [
 ]
 # The winrt projections ship .pyd/.dll payloads that PyInstaller does not see.
 datas += collect_data_files("winrt", include_py_files=True)
+# IANA time-zone data for zoneinfo on Windows (tzdata package; see requirements.txt).
+try:
+    datas += collect_data_files("tzdata")
+except Exception:
+    pass
 
 a = Analysis(
     ["app/main.py"],
