@@ -2,6 +2,8 @@
 build/
 dist/
 release/
+/dist-public/
+/MIHRAB-Setup.exe
 *.spec.bak
 
 # Python

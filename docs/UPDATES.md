@@ -50,7 +50,7 @@ python app\main.py
    git push origin v1.1.0
    ```
 
-5. `.github/workflows/release.yml` runs the tests, builds the one-folder app with PyInstaller, compiles the Inno Setup installer, writes `.sha256` files, optionally signs the installer, and attaches `Mihrab-Setup-<version>.exe`, its checksum and signature to the GitHub release.
+5. `.github/workflows/release.yml` runs the tests, builds the one-folder app with PyInstaller, compiles the Inno Setup installer, copies it to `MIHRAB-Setup.exe` in the project root and to the clean `dist-public\` folder, writes `.sha256` files, optionally signs the installer, and attaches `MIHRAB-Setup.exe`, its checksum and signature from `dist-public\` to the GitHub release. The direct download link is `https://github.com/<owner>/<repo>/releases/latest/download/MIHRAB-Setup.exe`.
 6. Verify the published assets and notes on the release page.
 7. Install the published build once and run **Settings → Updates → Check for updates** to confirm the round trip.
 

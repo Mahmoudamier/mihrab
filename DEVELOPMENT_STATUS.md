@@ -63,8 +63,8 @@ app/
 installer/                 mihrab.iss + bundled Arabic.isl
 packaging/version_info.txt
 mihrab.spec                PyInstaller definition (datas: app/ui/web, app/assets, app/data)
-build.ps1                  tests → PyInstaller → Inno Setup → SHA-256 (+ optional Ed25519 .sig)
-tests/test_core.py         35 unittest tests, no GUI needed
+build.ps1                  tests → PyInstaller → Inno Setup → root MIHRAB-Setup.exe + dist-public/ → SHA-256 (+ optional Ed25519 .sig)
+tests/test_core.py         37 unittest tests, no GUI needed
 tools/                     build_data.py, make_icons.py, sign_release.py, ui_flow.py,
                            capture_docs.py, validate_prayer.py, audio_check.py
 docs/UPDATES.md            release & signing guide; docs/screenshots/*.png
@@ -72,6 +72,25 @@ docs/UPDATES.md            release & signing guide; docs/screenshots/*.png
 
 User data lives in `%APPDATA%\Mihrab` (override with `MIHRAB_HOME`): `mihrab.db`,
 `audio/`, `backups/`, `logs/`, `updates/`. Installer/uninstaller never touches it.
+
+### Distribution layout (after `build.ps1`)
+
+```
+MIHRAB-Setup.exe        end-user installer, project root (stable name, gitignored)
+dist-public/            clean folder uploaded to GitHub Releases (gitignored):
+  MIHRAB-Setup.exe
+  MIHRAB-Setup.exe.sha256
+  SHA256SUMS.txt
+  MIHRAB-Setup.exe.sig  (only when MIHRAB_SIGN_KEY_B64 is set)
+release/                versioned build artifacts: Mihrab-Setup-<version>.exe + checksums
+dist/Mihrab/            PyInstaller one-folder app (build output)
+build/                  PyInstaller work directory (temporary)
+```
+
+The updater accepts the unversioned `MIHRAB-Setup.exe` asset (it matches any
+`.exe` asset whose name contains `setup`), resolves `MIHRAB-Setup.exe.sha256`
+and `MIHRAB-Setup.exe.sig`, and the direct download URL is
+`https://github.com/<owner>/<repo>/releases/latest/download/MIHRAB-Setup.exe`.
 
 ---
 
@@ -146,6 +165,21 @@ Requirements from the brief, with current status:
     (`tools/capture_docs.py`), README and `docs/UPDATES.md` updated,
     `DEVELOPMENT_STATUS.md` created.
 
+### Session 2 follow-up — simplified distribution
+
+12. `build.ps1` now copies the compiled installer from `release\Mihrab-Setup-<version>.exe`
+    to `MIHRAB-Setup.exe` in the project root and builds a clean `dist-public\`
+    folder (`MIHRAB-Setup.exe`, `MIHRAB-Setup.exe.sha256`, `SHA256SUMS.txt`,
+    optional `MIHRAB-Setup.exe.sig`) on every production build. The Inno Setup
+    output, versioned artifact and signing flow are unchanged.
+13. `.github/workflows/release.yml` verifies the root and `dist-public\` copies
+    are identical and match `SHA256SUMS.txt`, then publishes the
+    `dist-public/` assets (`MIHRAB-Setup.exe` and companions).
+14. `.gitignore` excludes `/MIHRAB-Setup.exe` and `/dist-public/`; README and
+    `docs/UPDATES.md` describe the new layout and direct download link.
+15. Tests 35 → 37 (updater selects `MIHRAB-Setup.exe` + checksum/signature
+    assets; build script and workflow publish the root installer).
+
 ---
 
 ## 5. Current build status
@@ -157,21 +191,28 @@ PySide6 6.12.0, PyInstaller 6.22.3, Inno Setup 6.7.3 (`ISCC.exe` under
 
 | Check | Result |
 | --- | --- |
-| Unit tests | **35 / 35 passed** (`python -m unittest discover -s tests -v`) |
+| Unit tests | **37 / 37 passed** (`python -m unittest discover -s tests -v`) |
 | UI flow harness (`tools/ui_flow.py`) | **All 16 steps passed** (see `tools/flow-shotsD/`) |
 | Dev entry point (`python app/main.py`) | Boots, logs `Web UI loaded`, second instance exits 0 |
 | Frozen app (`dist/Mihrab/Mihrab.exe`) | Boots, logs `Web UI loaded`; mutex present; second instance exits 0; ~252 MB RAM with window open |
 | PyInstaller output | `dist/Mihrab/` — 612 MB (QtWebEngine) |
-| Installer | `release/Mihrab-Setup-1.1.0.exe` — 165,646,016 bytes |
-| Installer SHA-256 | `5f8367ce80f21009a36af8318cea8336d1b7eec2fb6d75ce176cb130ecf611c5` |
-| Silent install test | rc 0, 4047 files, `Mihrab.exe` + `unins000.exe` present, app auto-relaunched after silent install |
+| User-facing installer | **`MIHRAB-Setup.exe` in the project root** — 165,676,818 bytes |
+| Clean publish folder | `dist-public/` — `MIHRAB-Setup.exe`, `MIHRAB-Setup.exe.sha256`, `SHA256SUMS.txt` (all three installer copies byte-identical) |
+| Installer SHA-256 | `5dc3b6f78240b0d4f398349ffdf75cfc6c0bf3968602980df36ab134bda46f1b` |
+| Versioned build artifact | `release/Mihrab-Setup-1.1.0.exe` + `.exe.sha256` + `SHA256SUMS.txt` |
+| Silent install from root | rc 0, 4047 files, `Mihrab.exe` + `unins000.exe` present, app auto-relaunched (`Web UI loaded`) |
 | Silent uninstall test | rc 0, install dir removed, user data folder preserved |
-| Release files | `release/Mihrab-Setup-1.1.0.exe`, `.exe.sha256`, `SHA256SUMS.txt` |
 | Update repo slug | Not set locally (expected) — CI writes `app/assets/update-repo.txt` from `github.repository` |
 | Signing | No keys generated/committed; build unsigned (Ed25519 supported, see `docs/UPDATES.md`) |
 
 Build command: `powershell -ExecutionPolicy Bypass -File build.ps1`
-(add `-SkipInstaller` for app folder only).
+(add `-SkipInstaller` for app folder only). Every production build publishes
+`MIHRAB-Setup.exe` to the project root and refreshes `dist-public/`.
+
+Note: if Mihrab is already running, the installer's `AppMutex` blocks a silent
+install (exit code 1) to avoid overwriting files in use; quit Mihrab from the
+tray (or use the interactive installer, which asks to close it) before updating
+manually.
 
 ---
 
@@ -206,14 +247,18 @@ Build command: `powershell -ExecutionPolicy Bypass -File build.ps1`
   مستودع التحديثات بعد» in Settings → Updates. That is expected; set
   `MIHRAB_UPDATE_REPO=owner/repo` to test locally.
 - Dev-only artifacts (`tools/shots*/`, `tools/flow-shots*/`, `build/`, `dist/`,
-  `release/`) are gitignored.
+  `release/`, `dist-public/`, root `MIHRAB-Setup.exe`) are gitignored.
+- The installer's `AppMutex` makes a silent install exit with code 1 while a
+  Mihrab instance is running. Quit Mihrab from the tray before a manual silent
+  install; the interactive installer and the in-app updater handle this.
 
 ---
 
 ## 8. Next development tasks (priority order)
 
 1. Create the GitHub repository, push `main`, then push tag `v1.1.0` and verify
-   the workflow publishes `Mihrab-Setup-1.1.0.exe`, `.sha256`, `SHA256SUMS.txt`.
+   the workflow publishes `MIHRAB-Setup.exe`, `.sha256`, `SHA256SUMS.txt` from
+   `dist-public/` (direct link: `/releases/latest/download/MIHRAB-Setup.exe`).
 2. (Recommended) Generate the Ed25519 key pair, add both repository secrets,
    re-run the release, and confirm `verified: "signature"` in the app.
 3. Add `LICENSE` and repository metadata (description, topics, screenshots).

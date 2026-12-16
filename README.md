@@ -50,7 +50,7 @@
 
 ### التثبيت
 
-1. نزّل `Mihrab-Setup-x.y.z.exe` من صفحة [Releases](../../releases).
+1. نزّل `MIHRAB-Setup.exe` من صفحة [Releases](../../releases) (أو شغّل `MIHRAB-Setup.exe` الموجود مباشرة في جذر المشروع بعد البناء).
 2. شغّل المثبّت. التثبيت لكل مستخدم ولا يحتاج صلاحيات مدير.
 3. عند أول تشغيل ستجد القاهرة كموقع افتراضي؛ غيّر مدينتك من **الإعدادات ← الموقع**.
 
@@ -72,9 +72,10 @@ python -m pip install -r requirements-dev.txt
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-- مجلد التطبيق الجاهز: `dist\Mihrab\Mihrab.exe`
-- المثبّت: `release\Mihrab-Setup-<version>.exe`
-- بصمات SHA-256: `release\SHA256SUMS.txt`
+- مجلد التطبيق الجاهز (ملفات بناء مؤقتة): `dist\Mihrab\Mihrab.exe`
+- **المثبّت النهائي للمستخدم:** `MIHRAB-Setup.exe` في جذر المشروع (يُنسخ تلقائيًا بعد كل بناء ناجح)
+- مجلد النشر النظيف لجزء GitHub Releases: `dist-public\` (يحتوي `MIHRAB-Setup.exe` وبصمته و`SHA256SUMS.txt` وتوقيع `.sig` إن وُجد)
+- ملفات البناء المؤقتة/المرقّمة بالإصدار: `release\Mihrab-Setup-<version>.exe` و`release\SHA256SUMS.txt`
 
 أوامر التطوير المفيدة:
 
@@ -155,7 +156,7 @@ The Quran reader, prayer tracker and Qibla screen were removed in 1.1. There is 
 
 ### Install
 
-Download `Mihrab-Setup-x.y.z.exe` from [Releases](../../releases) and run it. The default install is per-user and does not require administrator rights. User data lives in `%APPDATA%\Mihrab` and survives updates and uninstalls.
+Download `MIHRAB-Setup.exe` from [Releases](../../releases) (or run the `MIHRAB-Setup.exe` that the build places directly in the project root) and run it. The default install is per-user and does not require administrator rights. User data lives in `%APPDATA%\Mihrab` and survives updates and uninstalls.
 
 ### Build
 
@@ -164,7 +165,7 @@ python -m pip install -r requirements-dev.txt
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Outputs: `dist\Mihrab\Mihrab.exe`, `release\Mihrab-Setup-<version>.exe`, and SHA-256 files.
+Outputs: `MIHRAB-Setup.exe` in the project root (the end-user installer), `dist-public\` (clean folder for GitHub Releases: installer, `.sha256`, `SHA256SUMS.txt`, optional `.sig`), `dist\Mihrab\Mihrab.exe` (app folder), and the versioned build artifact in `release\`.
 
 ### Update publishing and security
 

@@ -74,13 +74,19 @@ jobs:
 
       - name: Verify release artifacts
         run: |
-          $installer = Get-ChildItem release -Filter "Mihrab-Setup-*.exe" | Select-Object -First 1
-          if (-not $installer) { throw "Installer was not produced." }
-          if (-not (Test-Path "release\SHA256SUMS.txt")) { throw "SHA256SUMS.txt was not produced." }
-          if ($env:MIHRAB_SIGN_KEY_B64 -and -not (Test-Path "$($installer.FullName).sig")) {
+          foreach ($p in @("MIHRAB-Setup.exe", "dist-public\MIHRAB-Setup.exe", "dist-public\MIHRAB-Setup.exe.sha256", "dist-public\SHA256SUMS.txt")) {
+            if (-not (Test-Path $p)) { throw "Missing build artifact: $p" }
+          }
+          $rootHash = (Get-FileHash -Algorithm SHA256 "MIHRAB-Setup.exe").Hash.ToLower()
+          $pubHash = (Get-FileHash -Algorithm SHA256 "dist-public\MIHRAB-Setup.exe").Hash.ToLower()
+          if ($rootHash -ne $pubHash) { throw "Root MIHRAB-Setup.exe and dist-public copy differ." }
+          $sums = (Get-Content "dist-public\SHA256SUMS.txt" -Raw).Trim()
+          if ($sums -ne "$rootHash  MIHRAB-Setup.exe") { throw "dist-public checksum does not match the installer." }
+          if ($env:MIHRAB_SIGN_KEY_B64 -and -not (Test-Path "dist-public\MIHRAB-Setup.exe.sig")) {
             throw "Signing secret is set but the installer signature is missing."
           }
-          Get-ChildItem release | Format-Table Name, Length
+          Write-Host "Installer SHA-256: $rootHash"
+          Get-ChildItem dist-public | Format-Table Name, Length
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
@@ -90,7 +96,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: false
           files: |
-            release/Mihrab-Setup-*.exe
-            release/Mihrab-Setup-*.exe.sha256
-            release/Mihrab-Setup-*.exe.sig
-            release/SHA256SUMS.txt
+            dist-public/MIHRAB-Setup.exe
+            dist-public/MIHRAB-Setup.exe.sha256
+            dist-public/MIHRAB-Setup.exe.sig
+            dist-public/SHA256SUMS.txt

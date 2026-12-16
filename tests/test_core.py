@@ -520,6 +520,45 @@ class TestUpdates(unittest.TestCase):
         finally:
             db.close()
 
+    def test_release_assets_select_root_installer_name(self):
+        db, settings, *_ = make_services()
+        try:
+            service = UpdateService(settings)
+            payload = {
+                "tag_name": "v1.2.0",
+                "body": "Release notes",
+                "html_url": "https://github.com/example/mihrab/releases/tag/v1.2.0",
+                "published_at": "2026-12-16T00:00:00Z",
+                "assets": [
+                    {
+                        "name": "MIHRAB-Setup.exe",
+                        "size": 123456,
+                        "browser_download_url": "https://example.invalid/MIHRAB-Setup.exe",
+                        "digest": "sha256:" + "a" * 64,
+                    },
+                    {
+                        "name": "MIHRAB-Setup.exe.sha256",
+                        "size": 90,
+                        "browser_download_url": "https://example.invalid/MIHRAB-Setup.exe.sha256",
+                    },
+                    {
+                        "name": "MIHRAB-Setup.exe.sig",
+                        "size": 64,
+                        "browser_download_url": "https://example.invalid/MIHRAB-Setup.exe.sig",
+                    },
+                ],
+            }
+            with mock.patch.object(service, "_fetch_json", return_value=payload):
+                release = service._fetch_latest()
+            self.assertEqual(release["assetName"], "MIHRAB-Setup.exe")
+            self.assertEqual(release["version"], "1.2.0")
+            self.assertEqual(release["digest"], "a" * 64)
+            self.assertTrue(release["sigUrl"].endswith("MIHRAB-Setup.exe.sig"))
+            self.assertTrue(release["checksumUrl"].endswith("MIHRAB-Setup.exe.sha256"))
+            self.assertTrue(is_newer(release["version"]))
+        finally:
+            db.close()
+
     def test_install_is_deferred_until_quit(self):
         db, settings, *_ = make_services()
         try:
@@ -585,6 +624,15 @@ class TestSourceHygiene(unittest.TestCase):
         text = (self.ROOT / "requirements.txt").read_text(encoding="utf-8")
         for package in ("PySide6", "cryptography", "hijridate"):
             self.assertIn(package, text, f"{package} missing from requirements.txt")
+
+    def test_build_script_publishes_root_installer(self):
+        script = (self.ROOT / "build.ps1").read_text(encoding="utf-8")
+        self.assertIn('Join-Path $root "MIHRAB-Setup.exe"', script)
+        self.assertIn('Join-Path $root "dist-public"', script)
+        self.assertIn("Copy-Item -Force $installer.FullName $rootInstaller", script)
+        workflow = (self.ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("dist-public/MIHRAB-Setup.exe", workflow)
+        self.assertNotIn("release/Mihrab-Setup-*.exe", workflow)
 
     def test_installer_bundles_its_language_file(self):
         iss = (self.ROOT / "installer" / "mihrab.iss").read_text(encoding="utf-8")

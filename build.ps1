@@ -32,7 +32,8 @@ if (-not $SkipTests) {
 }
 
 Write-Host "Cleaning previous output" -ForegroundColor Cyan
-Remove-Item -Recurse -Force build, dist, release -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force build, dist, release, dist-public -ErrorAction SilentlyContinue
+Remove-Item -Force "MIHRAB-Setup.exe", "MIHRAB-Setup.exe.sha256", "MIHRAB-Setup.exe.sig" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force release | Out-Null
 
 Write-Host "Running PyInstaller" -ForegroundColor Cyan
@@ -64,30 +65,52 @@ if (-not $SkipInstaller) {
     }
 }
 
+# The Inno Setup script writes the versioned build artifact to release\.
+# Everything below publishes it for end users:
+#   - MIHRAB-Setup.exe in the project root (stable, friendly download name)
+#   - dist-public\ : clean folder ready to upload to GitHub Releases
 $installer = Get-ChildItem release -Filter "Mihrab-Setup-*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-$targets = @()
-if ($installer) { $targets += $installer.FullName }
+$rootInstaller = Join-Path $root "MIHRAB-Setup.exe"
+$publicDir = Join-Path $root "dist-public"
+$sigSource = $null
 
-$hashes = @()
-foreach ($file in $targets) {
-    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
-    $hashes += "$hash  $(Split-Path -Leaf $file)"
-    Set-Content -Path "$file.sha256" -Value "$hash  $(Split-Path -Leaf $file)" -Encoding ascii
-}
-if ($hashes.Count -gt 0) {
-    Set-Content -Path "release\SHA256SUMS.txt" -Value ($hashes -join "`n") -Encoding ascii
-}
+if ($installer) {
+    $hash = (Get-FileHash -Algorithm SHA256 $installer.FullName).Hash.ToLower()
 
-# Optional detached Ed25519 signature (used by the in-app updater when a public
-# key is bundled). Set MIHRAB_SIGN_KEY_B64 to a base64-encoded private key.
-if ($installer -and $env:MIHRAB_SIGN_KEY_B64) {
-    Write-Host "Signing installer (Ed25519)" -ForegroundColor Cyan
-    python tools\sign_release.py $installer.FullName
-    if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
+    # Versioned build artifact stays in release\ with its checksum.
+    Set-Content -Path "$($installer.FullName).sha256" -Value "$hash  $($installer.Name)" -Encoding ascii
+    Set-Content -Path "release\SHA256SUMS.txt" -Value "$hash  $($installer.Name)" -Encoding ascii
+
+    # 1) User-facing installer directly in the project root.
+    Write-Host "Publishing MIHRAB-Setup.exe to the project root" -ForegroundColor Cyan
+    Copy-Item -Force $installer.FullName $rootInstaller
+
+    # Optional detached Ed25519 signature (used by the in-app updater when a
+    # public key is bundled). Set MIHRAB_SIGN_KEY_B64 to a base64 private key.
+    if ($env:MIHRAB_SIGN_KEY_B64) {
+        Write-Host "Signing installer (Ed25519)" -ForegroundColor Cyan
+        python tools\sign_release.py $rootInstaller
+        if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
+        $sigSource = "$rootInstaller.sig"
+        Copy-Item -Force $sigSource "$($installer.FullName).sig"
+    }
+
+    # 2) Clean distribution folder for public GitHub releases.
+    New-Item -ItemType Directory -Force $publicDir | Out-Null
+    Copy-Item -Force $rootInstaller (Join-Path $publicDir "MIHRAB-Setup.exe")
+    Set-Content -Path (Join-Path $publicDir "MIHRAB-Setup.exe.sha256") -Value "$hash  MIHRAB-Setup.exe" -Encoding ascii
+    Set-Content -Path (Join-Path $publicDir "SHA256SUMS.txt") -Value "$hash  MIHRAB-Setup.exe" -Encoding ascii
+    if ($sigSource) { Copy-Item -Force $sigSource (Join-Path $publicDir "MIHRAB-Setup.exe.sig") }
 }
 
 Write-Host ""
 Write-Host "Done. Output:" -ForegroundColor Green
 Write-Host "  App folder : dist\Mihrab"
-if ($installer) { Write-Host "  Installer  : $($installer.FullName)" }
-Get-ChildItem release | ForEach-Object { Write-Host "  release\$($_.Name)" }
+if ($installer) {
+    Write-Host "  Installer  : $rootInstaller" -ForegroundColor Green
+    Write-Host "  Public dir : $publicDir"
+} else {
+    Write-Warning "No installer was produced, so MIHRAB-Setup.exe was not published."
+}
+if (Test-Path release) { Get-ChildItem release | ForEach-Object { Write-Host "  release\$($_.Name)" } }
+if (Test-Path $publicDir) { Get-ChildItem $publicDir | ForEach-Object { Write-Host "  dist-public\$($_.Name)" } }
