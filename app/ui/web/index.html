@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>مِحراب | Mihrab</title>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="shell" id="shell">
+    <aside class="sidebar">
+      <div class="brand" id="brand">
+        <img class="brand-logo" src="../../assets/icon.png" alt="Mihrab" />
+        <div class="brand-text">
+          <div class="brand-name" data-i18n="app.name">مِحراب</div>
+          <div class="brand-sub">MIHRAB</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav"></nav>
+
+      <div class="sidebar-foot">
+        <div class="next-mini" id="nextMini">
+          <div class="next-mini-label" data-i18n="dash.nextPrayer">الصلاة القادمة</div>
+          <div class="next-mini-row">
+            <span class="next-mini-name" id="miniName">—</span>
+            <span class="next-mini-time" id="miniTime">—</span>
+          </div>
+          <div class="next-mini-count" id="miniCount"></div>
+        </div>
+        <div class="version" id="version"></div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="pageTitle">الرئيسية</h1>
+          <div class="topbar-sub" id="pageSub"></div>
+        </div>
+        <div class="topbar-actions">
+          <button class="adhan-chip update-chip" id="updateChip" hidden>
+            <span data-i18n="set.updateAvailableShort">تحديث متاح</span>
+          </button>
+          <button class="adhan-chip" id="adhanChip" hidden>
+            <span class="equalizer"><i></i><i></i><i></i><i></i></span>
+            <span data-i18n="topbar.adhanPlaying">الأذان يُشغَّل</span>
+            <span class="chip-stop" id="stopAdhan" data-i18n-title="topbar.stop" title="إيقاف الأذان">✕</span>
+          </button>
+          <div class="clock-chip">
+            <span id="liveClock">--:--</span>
+            <span class="clock-date" id="liveDate"></span>
+          </div>
+          <button class="icon-btn" id="settingsBtn" data-i18n-title="nav.settings" title="الإعدادات"><span id="settingsIcon"></span></button>
+          <button class="icon-btn" id="themeBtn" title="المظهر"><span id="themeIcon"></span></button>
+          <button class="lang-btn" id="langBtn">EN</button>
+        </div>
+      </header>
+
+      <main class="page" id="page"></main>
+      <div id="toasts" class="toasts"></div>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/pages/dashboard.js"></script>
+  <script src="js/pages/prayer.js"></script>
+  <script src="js/pages/azkar.js"></script>
+  <script src="js/pages/tasbeeh.js"></script>
+  <script src="js/pages/hijri.js"></script>
+  <script src="js/pages/settings.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

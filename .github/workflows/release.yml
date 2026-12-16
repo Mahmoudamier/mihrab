@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to build (e.g. v1.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # Optional repository secrets. Leave unset to publish unsigned builds.
+      MIHRAB_UPDATE_PUBKEY: ${{ secrets.MIHRAB_UPDATE_PUBKEY }}
+      MIHRAB_SIGN_KEY_B64: ${{ secrets.MIHRAB_SIGN_KEY_B64 }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Run unit tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m unittest discover -s tests -v
+
+      - name: Configure update repository slug
+        env:
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          if ($env:REPO_SLUG -match '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+            Set-Content -Path "app/assets/update-repo.txt" -Value $env:REPO_SLUG -Encoding utf8 -NoNewline
+            Write-Host "Updater will check $env:REPO_SLUG"
+          } else {
+            throw "Unexpected repository slug: $env:REPO_SLUG"
+          }
+
+      - name: Embed update public key
+        if: ${{ env.MIHRAB_UPDATE_PUBKEY != '' }}
+        run: Set-Content -Path "app/assets/update-public-key.txt" -Value $env:MIHRAB_UPDATE_PUBKEY -Encoding utf8 -NoNewline
+
+      - name: Check signing secrets
+        run: |
+          if ([bool]$env:MIHRAB_UPDATE_PUBKEY -ne [bool]$env:MIHRAB_SIGN_KEY_B64) {
+            throw "Set both MIHRAB_UPDATE_PUBKEY and MIHRAB_SIGN_KEY_B64, or neither. The updater fails closed when a public key is bundled without a signature."
+          }
+
+      - name: Build app and installer
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+          powershell -ExecutionPolicy Bypass -File build.ps1 -SkipTests
+
+      - name: Verify release artifacts
+        run: |
+          $installer = Get-ChildItem release -Filter "Mihrab-Setup-*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Installer was not produced." }
+          if (-not (Test-Path "release\SHA256SUMS.txt")) { throw "SHA256SUMS.txt was not produced." }
+          if ($env:MIHRAB_SIGN_KEY_B64 -and -not (Test-Path "$($installer.FullName).sig")) {
+            throw "Signing secret is set but the installer signature is missing."
+          }
+          Get-ChildItem release | Format-Table Name, Length
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          name: "مِحراب | Mihrab ${{ github.event.inputs.version || github.ref_name }}"
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            release/Mihrab-Setup-*.exe
+            release/Mihrab-Setup-*.exe.sha256
+            release/Mihrab-Setup-*.exe.sig
+            release/SHA256SUMS.txt

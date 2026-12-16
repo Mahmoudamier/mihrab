@@ -1,0 +1,53 @@
+# Build output
+build/
+dist/
+release/
+*.spec.bak
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Runtime / local data
+*.db
+*.db-wal
+*.db-shm
+logs/
+backups/
+updates/
+*.log
+
+# Generated release metadata (CI writes these at build time)
+app/assets/update-repo.txt
+app/assets/update-public-key.txt
+
+# Signing material must never be committed
+*.pem
+*.key
+*.sig
+*.sha256
+
+# IDE / OS
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local UI test artifacts
+flow-shots*/
+tools/flow*.log
+tools/shots*/
+
+# Developer-only data-pack inputs (re-download when rebuilding app/data)
+tools/cities15000.zip
+tools/countries.json
+tools/beautiful-adhan.ogg
+
+# Local assistant/workspace metadata
+.workbuddy-ai/

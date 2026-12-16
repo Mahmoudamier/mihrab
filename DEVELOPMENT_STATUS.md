@@ -1,0 +1,222 @@
+# MIHRAB — Development Status
+
+_Last updated: 2026-12-16 (session 2 — takeover from the interrupted OpenCode run)_
+
+This file is the hand-off document for future sessions. Read it first, then
+`README.md` and `docs/UPDATES.md`.
+
+---
+
+## 1. Project snapshot
+
+| Item | Value |
+| --- | --- |
+| App | مِحراب \| Mihrab — Arabic-first Windows desktop app (prayer times, Adhan, countdown, Hijri calendar, Tasbeeh & Azkar) |
+| Version | `1.1.0` (`app/core/paths.py` → `APP_VERSION`) |
+| Runtime | Python 3.11 x64, PySide6 6.12 (Qt 6 WebEngine + QWebChannel), SQLite (WAL), stdlib `zoneinfo` |
+| Third-party | `hijridate==2.3.0` (Hijri), `cryptography>=42` (Ed25519), `winrt-*` (Windows Location Services, optional) |
+| Packaging | PyInstaller 6 (one-folder, windowed) + Inno Setup 6 (per-user installer, Arabic + English wizard) |
+| Release | GitHub Actions `.github/workflows/release.yml` on `v*` tags → GitHub Releases |
+| UI language | Arabic (RTL) by default; English optional toggle; dark / light / system themes |
+| Entry point | `app/main.py` (also the PyInstaller entry script) |
+
+At takeover the folder was **not** a git repository. A repository was
+initialised at the end of this session (see §7).
+
+---
+
+## 2. Architecture
+
+```
+app/
+  main.py                  process entry: logging, single instance (QLocalServer + named mutex),
+                           service wiring, tray, widget, scheduler, updater, daily backup, cleanup
+  core/
+    paths.py               APP_VERSION, resource + user data paths (MIHRAB_HOME override)
+    db.py                  SQLite + versioned migrations (v1 → v2) with pre-migration safety backup
+    settings.py            typed JSON settings persisted in SQLite, Signals
+    prayer/
+      methods.py           calculation methods (EGYPT default, MWL, ISNA, KARACHI, UMM_AL_QURA, …)
+      engine.py            dependency-free astronomical engine (solar position, high-lat rules, tz-aware)
+      service.py           schedule / next-prayer / month models, settings → engine cache
+    hijri.py               Hijri calendar (hijridate), occasions, month grid, ±3 day adjustment
+    azkar.py               6 azkar categories (Hisn al-Muslim data), daily progress
+    tasbeeh.py             tasbeeh sessions, presets, daily totals
+    audio.py               adhan library (built-ins + imports), QMediaPlayer playback, volumes
+    scheduler.py           5 s tick: adhan, pre-reminder, azkar reminders, unique log per (date, prayer, kind)
+    notify.py              tray toast notifications
+    location.py            Windows Location Services via winrt (no GPS assumption), Arabic errors
+    cities.py              offline city search (GeoNames pack), nearest-city lookup
+    backup.py              portable ZIP backup / validate / restore with safety copy
+    startup.py             HKCU Run autostart (per-user, no admin)
+    updates.py             GitHub Releases updater: SHA-256 + fail-closed Ed25519, deferred install
+  ui/
+    window.py              QMainWindow hosting QWebEngineView, QWebChannel, freeze when hidden
+    bridge.py              single JSON request slot + pushed events between JS and Python
+    tray.py                system tray icon, 1 s countdown tooltip/menu, explicit quit
+    widget.py              optional frameless, always-on-top, draggable countdown widget
+    web/                   index.html, css/app.css, js/{api,app,components,i18n,icons,utils}.js,
+                           js/pages/{dashboard,prayer,hijri,azkar,tasbeeh,settings}.js, fonts/
+  data/                    cities.json, countries.json, azkar/azkar.json
+  assets/                  fonts, icons, built-in adhan audio; update-repo.txt & update-public-key.txt
+                           are generated at build time (gitignored)
+installer/                 mihrab.iss + bundled Arabic.isl
+packaging/version_info.txt
+mihrab.spec                PyInstaller definition (datas: app/ui/web, app/assets, app/data)
+build.ps1                  tests → PyInstaller → Inno Setup → SHA-256 (+ optional Ed25519 .sig)
+tests/test_core.py         35 unittest tests, no GUI needed
+tools/                     build_data.py, make_icons.py, sign_release.py, ui_flow.py,
+                           capture_docs.py, validate_prayer.py, audio_check.py
+docs/UPDATES.md            release & signing guide; docs/screenshots/*.png
+```
+
+User data lives in `%APPDATA%\Mihrab` (override with `MIHRAB_HOME`): `mihrab.db`,
+`audio/`, `backups/`, `logs/`, `updates/`. Installer/uninstaller never touches it.
+
+---
+
+## 3. Completed features
+
+Requirements from the brief, with current status:
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Only four sections: الرئيسية، مواقيت الصلاة، التقويم الهجري، المسبحة والأذكار | Done | `components.js` `M.NAV`, `pages/*` |
+| No Quran reader, Qibla, prayer tracking, صليت/قضاء, counters, history, stats | Done (tables dropped in migration v2, RPC methods removed) | `db.py`, `bridge.py`, `tests.test_section_removals_are_gone` |
+| Egyptian General Authority default method | Done (`EGYPT`, 19.5° / 17.5°) | `prayer/methods.py` |
+| Accurate local prayer calculation from coordinates | Done (Cairo 2026-12-15 verified in tests) | `prayer/engine.py` |
+| Egypt DST | Done (`Africa/Cairo`, DST transitions tested) | `engine.py`, tests |
+| Auto location via Windows Location Services (no fake GPS) | Done; graceful Arabic error when service disabled | `location.py`, `bridge.detect_location` |
+| Manual city search + custom coordinates/timezone | Done | settings → location |
+| Custom adhan audio import/rename/delete/preview | Done | `audio.py` |
+| Per-prayer adhan file, enable/disable, global + per-prayer volume | Done | settings → adhan |
+| Background adhan when minimized/closed to tray | Done | `main.py`, `scheduler.py`, `tray.py` |
+| Windows system tray + live next-prayer countdown (1 s) | Done | `tray.py` |
+| Optional floating countdown widget (drag, on-top, remembers position) | Done | `widget.py` |
+| Next-prayer countdown updated every second in UI | Done | `app.js` clock, `pages/dashboard.js` |
+| GitHub Releases auto-update (manual + 24 h), notes, progress, postpone, confirm | Done | `updates.py`, settings → updates |
+| Secure update signatures | Done — SHA-256 mandatory; Ed25519 fail-closed when a public key is bundled | `updates.py`, `tools/sign_release.py` |
+| Local data persistence | Done | `db.py`, `settings.py` |
+| Low CPU/RAM | Web view frozen 45 s after hiding; scheduler 5 s tick; widget/tray only when needed | `window.py`, `scheduler.py` |
+| Professional Windows installer, no Python/Node required | Done (Inno Setup, per-user, Arabic wizard) | `installer/mihrab.iss`, `build.ps1` |
+| Backup/restore + daily local backup | Done | `backup.py`, `main.py` |
+| Arabic RTL UI | Done (English optional) | `index.html`, `i18n.js` |
+
+---
+
+## 4. Latest modifications (this session)
+
+1. **Critical fix — the real entry point was broken.** `app/main.py` imported
+   `QLocalServer`/`QLocalSocket` from `PySide6.QtCore`, but in Qt 6 they live in
+   `PySide6.QtNetwork`. Both `python app/main.py` and the frozen `Mihrab.exe`
+   crashed with "Unhandled exception in script" before creating the window.
+   The previous harness (`tools/ui_flow.py`) constructs the services itself and
+   never imports `main.py`, so this went unnoticed. Fixed; a regression test now
+   imports `app.main`.
+2. **Critical fix — dev entry point import path.** `python app/main.py` could
+   not import the `app` package (project root not on `sys.path`). Added a
+   non-frozen `sys.path` bootstrap in `main.py` (also fixes the dev autostart
+   command in `startup.py` and dev relaunch after restore).
+3. **`requirements.txt` was missing `hijridate==2.3.0`** (imported by
+   `hijri.py`), which broke clean installs and the CI test job. Added.
+4. Fixed mojibake Arabic warning text in `app/core/prayer/engine.py`.
+5. Installer hardening: bundled `installer/Arabic.isl` (official Inno Setup
+   6.7.x, Unicode code page 0) and reference it relatively; added
+   `AppMutex=Mihrab.App.SingleInstance` (the app now creates that named mutex);
+   added a `[Run]` entry with `Check: WizardSilent` so a silent update reopens
+   Mihrab automatically.
+6. Updater hardening:
+   - Fail-closed Ed25519: if a public key is bundled **or** a `.sig` asset is
+     published, both must be present and valid, otherwise the download is
+     deleted and the update is aborted.
+   - Installer is now spawned from the quit handler (`queue_install()` →
+     `launch_pending()` in `aboutToQuit`) after the window and database are
+     closed, so no files are locked during the update.
+7. CI workflow: fails early unless **both** signing secrets are set (or
+   neither), and verifies the installer, `SHA256SUMS.txt` and `.sig` exist
+   before creating the release.
+8. Frontend: `start_with_windows` now updates `M.state.app.startupEnabled`;
+   failed boolean settings revert their checkbox; floating widget 12-hour clock
+   uses AM/PM in English.
+9. `db.py`: skip the pre-migration safety backup for a brand-new database.
+10. Tests: 28 → 35 (entry-point import, fail-closed signature, real Ed25519
+    roundtrip, deferred install, mojibake scan, requirements check, installer
+    assertions).
+11. Docs/assets: real screenshots generated into `docs/screenshots/`
+    (`tools/capture_docs.py`), README and `docs/UPDATES.md` updated,
+    `DEVELOPMENT_STATUS.md` created.
+
+---
+
+## 5. Current build status
+
+Environment used: Windows, Python 3.11.9 (`%LOCALAPPDATA%\Programs\Python\Python311`),
+PySide6 6.12.0, PyInstaller 6.22.3, Inno Setup 6.7.3 (`ISCC.exe` under
+`%LOCALAPPDATA%\Programs\Inno Setup 6`). The sandbox's default `python` is
+3.13 without project dependencies — always use Python 3.11.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | **35 / 35 passed** (`python -m unittest discover -s tests -v`) |
+| UI flow harness (`tools/ui_flow.py`) | **All 16 steps passed** (see `tools/flow-shotsD/`) |
+| Dev entry point (`python app/main.py`) | Boots, logs `Web UI loaded`, second instance exits 0 |
+| Frozen app (`dist/Mihrab/Mihrab.exe`) | Boots, logs `Web UI loaded`; mutex present; second instance exits 0; ~252 MB RAM with window open |
+| PyInstaller output | `dist/Mihrab/` — 612 MB (QtWebEngine) |
+| Installer | `release/Mihrab-Setup-1.1.0.exe` — 165,646,016 bytes |
+| Installer SHA-256 | `5f8367ce80f21009a36af8318cea8336d1b7eec2fb6d75ce176cb130ecf611c5` |
+| Silent install test | rc 0, 4047 files, `Mihrab.exe` + `unins000.exe` present, app auto-relaunched after silent install |
+| Silent uninstall test | rc 0, install dir removed, user data folder preserved |
+| Release files | `release/Mihrab-Setup-1.1.0.exe`, `.exe.sha256`, `SHA256SUMS.txt` |
+| Update repo slug | Not set locally (expected) — CI writes `app/assets/update-repo.txt` from `github.repository` |
+| Signing | No keys generated/committed; build unsigned (Ed25519 supported, see `docs/UPDATES.md`) |
+
+Build command: `powershell -ExecutionPolicy Bypass -File build.ps1`
+(add `-SkipInstaller` for app folder only).
+
+---
+
+## 6. Incomplete / pending for public distribution
+
+- **GitHub repository** not created/pushed yet. Tagging `v1.1.0` after pushing
+  triggers the release workflow (builds, tests, installer, hashes, optional
+  signature, release page).
+- **License** not chosen (no `LICENSE` file — all rights reserved by default).
+  Owner decision.
+- **Ed25519 signing keys** not generated. Recommended before public release:
+  `python tools/sign_release.py --keygen`, then set both repository secrets
+  `MIHRAB_SIGN_KEY_B64` and `MIHRAB_UPDATE_PUBKEY`.
+- **Authenticode code signing** not configured (SmartScreen will warn until
+  reputation builds). Optional.
+- **Auto-location success path** could only be verified negatively on this
+  machine (Windows Location Service disabled → correct Arabic error shown).
+  Needs a machine with location enabled to confirm a successful fix.
+- **Live Adhan firing in the frozen build** is covered by scheduler unit tests
+  with a fake audio device, not by waiting for a real prayer time.
+- **Update round trip** (publish 1.1.1, download, verify, silent install) must
+  be tested once a real repository + release exist.
+
+---
+
+## 7. Known bugs / caveats
+
+- None known in normal flows after this session's fixes.
+- `python` on this machine may resolve to Python 3.13 (no PySide6); use the
+  3.11 interpreter explicitly.
+- Local dev builds without `app/assets/update-repo.txt` show «لم يُضبط رابط
+  مستودع التحديثات بعد» in Settings → Updates. That is expected; set
+  `MIHRAB_UPDATE_REPO=owner/repo` to test locally.
+- Dev-only artifacts (`tools/shots*/`, `tools/flow-shots*/`, `build/`, `dist/`,
+  `release/`) are gitignored.
+
+---
+
+## 8. Next development tasks (priority order)
+
+1. Create the GitHub repository, push `main`, then push tag `v1.1.0` and verify
+   the workflow publishes `Mihrab-Setup-1.1.0.exe`, `.sha256`, `SHA256SUMS.txt`.
+2. (Recommended) Generate the Ed25519 key pair, add both repository secrets,
+   re-run the release, and confirm `verified: "signature"` in the app.
+3. Add `LICENSE` and repository metadata (description, topics, screenshots).
+4. Smoke-test the update round trip with a `v1.1.1` build.
+5. Optional polish: Authenticode certificate; measure idle CPU/RAM while hidden;
+   add Inno Setup install step to developer docs.
