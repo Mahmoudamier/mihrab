@@ -1,10 +1,38 @@
-# مِحراب | Mihrab
+<p align="center">
+  <img src="app/assets/logo.png" width="128" alt="شعار مِحراب">
+</p>
+
+<h1 align="center">مِحراب | Mihrab</h1>
+
+<p align="center">
+  <a href="https://github.com/Mahmoudamier/mihrab/releases/latest/download/MIHRAB-Setup.exe">
+    <img src="https://img.shields.io/badge/Download-MIHRAB--Setup.exe-1f7a4d?style=for-the-badge&logo=windows" alt="Download MIHRAB-Setup.exe">
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows 10 / 11">
+  <img src="https://img.shields.io/github/v/release/Mahmoudamier/mihrab?style=flat-square&label=version" alt="Version">
+  <img src="https://img.shields.io/github/downloads/Mahmoudamier/mihrab/total?style=flat-square&label=downloads" alt="Downloads">
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python" alt="Python 3.11">
+</p>
+
+<p align="center">
+  <strong>تنزيل مباشر (ويندوز):</strong>
+  <a href="https://github.com/Mahmoudamier/mihrab/releases/latest/download/MIHRAB-Setup.exe">MIHRAB-Setup.exe</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Mahmoudamier/mihrab/releases/latest">كل الإصدارات</a>
+</p>
 
 <div dir="rtl">
 
 تطبيق سطح مكتب عربي لويندوز، يجمع مواقيت الصلاة والتقويم الهجري والأذكار والمسبحة في واجهة واحدة هادئة، ويعمل دون اتصال بالإنترنت.
 
 </div>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="100%" alt="الشاشة الرئيسية — الصلاة القادمة والعد التنازلي">
+</p>
 
 > **Status:** source-available preview. No license has been selected yet; until a `LICENSE` file is added, all rights are reserved. Please open an issue before reusing the code.
 
@@ -100,11 +128,23 @@ $env:MIHRAB_HOME="$env:TEMP\mihrab-dev"; $env:MIHRAB_DEV="1"; python app\main.py
 
 لقطات حقيقية من التطبيق (1320×860) مولّدة عبر `python tools/capture_docs.py`.
 
-</div>
+#### الرئيسية — الصلاة القادمة والعد التنازلي
 
-| الرئيسية | مواقيت الصلاة | التقويم الهجري | المسبحة والأذكار |
-| --- | --- | --- | --- |
-| ![Home](docs/screenshots/home.png) | ![Prayer times](docs/screenshots/prayer.png) | ![Hijri](docs/screenshots/hijri.png) | ![Azkar](docs/screenshots/azkar.png) |
+![الرئيسية — الصلاة القادمة والعد التنازلي](docs/screenshots/home.png)
+
+#### مواقيت الصلاة — اليوم والشهر وطريقة الحساب
+
+![مواقيت الصلاة](docs/screenshots/prayer.png)
+
+#### التقويم الهجري — الشهر والمناسبات
+
+![التقويم الهجري](docs/screenshots/hijri.png)
+
+#### الأذكار والمسبحة
+
+![الأذكار والمسبحة](docs/screenshots/azkar.png)
+
+</div>
 
 ### الترخيص
 
