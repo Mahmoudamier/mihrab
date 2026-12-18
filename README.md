@@ -12,8 +12,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows 10 / 11">
-  <img src="https://img.shields.io/github/v/release/Mahmoudamier/mihrab?style=flat-square&label=version" alt="Version">
-  <img src="https://img.shields.io/github/downloads/Mahmoudamier/mihrab/total?style=flat-square&label=downloads" alt="Downloads">
+  <img src="https://img.shields.io/badge/version-v1.2.0-007ec6?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/github/downloads/Mahmoudamier/mihrab/total?style=flat-square&label=downloads&cacheSeconds=300" alt="Downloads">
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python" alt="Python 3.11">
 </p>
 
