@@ -7,7 +7,7 @@
 
 #define AppName "Mihrab"
 #define AppNameAr "مِحراب"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #define AppPublisher "Mihrab"
 #define AppExe "Mihrab.exe"
 #define AppId "{{6F1A8E52-2C0B-4C63-9E31-8D7B4E9D2A11}"

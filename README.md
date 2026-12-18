@@ -116,7 +116,7 @@ $env:MIHRAB_HOME="$env:TEMP\mihrab-dev"; $env:MIHRAB_DEV="1"; python app\main.py
 
 يعتمد التحديث على GitHub Releases. قبل النشر:
 
-1. ارفع الإصدار (`APP_VERSION` في `app/core/paths.py`) ووسم Git مثل `v1.1.0`.
+1. ارفع الإصدار (`APP_VERSION` في `app/core/paths.py`) ووسم Git مثل `v1.2.0`.
 2. يعمل سير العمل `.github/workflows/release.yml` تلقائيًا على بناء المثبّت وبصمته ورفعه إلى صفحة الإصدار.
 3. يقرأ التطبيق المستودع من `app/assets/update-repo.txt` الذي يكتبه سير العمل، أو من متغير البيئة `MIHRAB_UPDATE_REPO=owner/repo` للتجربة المحلية.
 

@@ -27,7 +27,7 @@ from app.core.backup import BackupService  # noqa: E402
 from app.core.db import Database  # noqa: E402
 from app.core.hijri import HijriService  # noqa: E402
 from app.core.location import LocationError, _explain  # noqa: E402
-from app.core.paths import BACKUP_DIR, DB_PATH  # noqa: E402
+from app.core.paths import APP_VERSION, BACKUP_DIR, DB_PATH  # noqa: E402
 from app.core.prayer.service import PrayerService  # noqa: E402
 from app.core.scheduler import Scheduler  # noqa: E402
 from app.core.settings import Settings  # noqa: E402
@@ -526,10 +526,12 @@ class TestUpdates(unittest.TestCase):
         db, settings, *_ = make_services()
         try:
             service = UpdateService(settings)
+            _parts = APP_VERSION.split(".")
+            newer_version = f"{_parts[0]}.{int(_parts[1]) + 1}.0" if len(_parts) > 1 else f"{APP_VERSION}.1"
             payload = {
-                "tag_name": "v1.2.0",
+                "tag_name": f"v{newer_version}",
                 "body": "Release notes",
-                "html_url": "https://github.com/example/mihrab/releases/tag/v1.2.0",
+                "html_url": f"https://github.com/example/mihrab/releases/tag/v{newer_version}",
                 "published_at": "2026-12-16T00:00:00Z",
                 "assets": [
                     {
@@ -553,7 +555,7 @@ class TestUpdates(unittest.TestCase):
             with mock.patch.object(service, "_fetch_json", return_value=payload):
                 release = service._fetch_latest()
             self.assertEqual(release["assetName"], "MIHRAB-Setup.exe")
-            self.assertEqual(release["version"], "1.2.0")
+            self.assertEqual(release["version"], newer_version)
             self.assertEqual(release["digest"], "a" * 64)
             self.assertTrue(release["sigUrl"].endswith("MIHRAB-Setup.exe.sig"))
             self.assertTrue(release["checksumUrl"].endswith("MIHRAB-Setup.exe.sha256"))

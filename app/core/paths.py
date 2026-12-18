@@ -7,7 +7,7 @@ from pathlib import Path
 
 APP_NAME = "Mihrab"
 APP_NAME_AR = "مِحراب"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 ORG_NAME = "Mihrab"
 
 if getattr(sys, "frozen", False):
