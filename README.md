@@ -60,10 +60,10 @@
 - مواقيت صلاة محسوبة محليًا (بدون أي واجهة برمجية عبر الإنترنت)، مع افتراضي **الهيئة المصرية العامة للمساحة**، ودعم طريقة أم القرى ورابطة العالم الإسلامي وغيرها.
 - منطقة زمنية IANA كاملة لكل موقع، مع التعامل الصحيح مع التوقيت الصيفي المصري (`Africa/Cairo`).
 - تحديد الموقع تلقائيًا عبر خدمة موقع ويندوز بعد إذنك، مع بديل يدوي دائم (بحث مدينة أو إدخال الإحداثيات).
-- أذان قابل للتخصيص: استيراد ملفات، تعيين ملف لكل صلاة، معاينة، مستوى صوت عام ولكل صلاة، وتعطيل صلاة بعينها.
+- أذان قابل للتخصيص: استيراد ملفات، تعيين ملف لكل صلاة، معاينة، مستوى صوت عام ولكل صلاة، وتعطيل صلاة بعينها. يُوجَّه الصوت تلقائيًا إلى جهاز الإخراج النشط في ويندوز (السماعات أو مكبرات الصوت) ويتابع تغيّره أثناء التشغيل، مع إمكانية تثبيت جهاز معيّن من الإعدادات.
 - يعمل الأذان والتذكيرات والتطبيق مصغّرًا أو بعد إغلاق النافذة إلى شريط النظام.
 - أيقونة شريط النظام تعرض الصلاة القادمة والعد التنازلي بالثواني، وتتحدث تلقائيًا عند دخول وقت الصلاة وعند منتصف الليل.
-- أداة عائمة اختيارية للعد التنازلي: قابلة للسحب، ويمكن إبقاؤها فوق النوافذ، وتُحفظ في موضعها.
+- أداة عائمة اختيارية: تعرض الصلاة القادمة والعد التنازلي، والتاريخ الهجري، وعدًّا تنازليًا لمناسبة إسلامية (مثل قدوم رمضان أو العيد). يمكن اختيار ما يظهر فيها من إعدادات الأداة أو من قائمتها، وهي قابلة للسحب وتُحفظ في موضعها.
 - تحديثات من GitHub Releases: فحص يدوي أو تلقائي مرة كل 24 ساعة، ملاحظات الإصدار، تنزيل مع تقدم، تأجيل، والتثبيت فقط بموافقتك. يتم التحقق من SHA-256 دائمًا، ومن توقيع Ed25519 إلزاميًا عند تضمين المفتاح العام، قبل أي تثبيت، ثم يُعاد تشغيل التطبيق بعد التحديث الصامت.
 - نسخ احتياطي يدوي واستعادة، ونسخة أمان تلقائية قبل ترقية قاعدة البيانات.
 - واجهة عربية أصلية من اليمين إلى اليسار، مع إمكانية التبديل إلى الإنجليزية، ومظهر داكن/فاتح/تلقائي بهوية مِحراب (أخضر غامق، ذهبي هادئ، عاجي).
@@ -179,9 +179,9 @@ The Quran reader, prayer tracker and Qibla screen were removed in 1.1. There is 
 - Local prayer-time engine (no online API). EGYPT is the default method; other conventions, high-latitude rules, time formats and manual offsets are supported.
 - Correct IANA time zones, including Egypt's DST rules (`Africa/Cairo`).
 - Automatic location through Windows Location Services after permission, with an always-available manual city/coordinate fallback.
-- Adhan imports, per-prayer files, preview, global and per-prayer volume, and per-prayer enable/disable.
+- Adhan imports, per-prayer files, preview, global and per-prayer volume, and per-prayer enable/disable. Playback automatically follows the active Windows output device (headphones or speakers), switches mid-playback when it changes, and can optionally be pinned to a specific device in Settings.
 - Tray tooltip with the next prayer and a per-second countdown, switching automatically at prayer time and midnight; explicit **Quit Mihrab**.
-- Optional always-on-top floating countdown widget that is draggable and remembers its position.
+- Optional floating widget showing the next prayer countdown, today's Hijri date and a live countdown to an important Islamic event (such as Ramadan or Eid). Each block can be toggled from the widget's right-click menu or Settings; the widget is draggable, can stay on top, and remembers its position.
 - GitHub Releases updater: manual or 24-hour automatic check, release notes, progress, postpone, and install only after explicit approval. SHA-256 verification is mandatory and an Ed25519 signature is enforced whenever a public key is bundled (fail-closed); installation only starts after the app has closed its window and database, and the installer reopens Mihrab afterwards.
 - Local backups, a safety backup before destructive database migrations, and no reset of settings, azkar, tasbeeh or adhan files on update.
 - Arabic RTL UI with optional English, light/dark/system themes, and the Mihrab palette (deep forest green, muted gold, ivory).

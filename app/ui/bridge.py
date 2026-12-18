@@ -92,6 +92,7 @@ class Bridge(QObject):
             "adhan_test": self.adhan_test,
             "adhan_logs": self.adhan_logs,
             "adhan_assign": self.adhan_assign,
+            "audio_devices": self.audio_devices,
             "test_notification": self.test_notification,
             "set_startup": self.set_startup,
             "backup_export": self.backup_export,
@@ -189,6 +190,8 @@ class Bridge(QObject):
             "highLatLabels": HIGH_LAT_AR,
             "prayer": self.prayer.dashboard(),
             "hijri": self.hijri.today(today),
+            "events": self.hijri.events(),
+            "audioDevices": self.audio.devices(),
             "azkar": {
                 "categories": self.azkar.categories(lang),
                 "summary": self.azkar.summary(),
@@ -241,6 +244,9 @@ class Bridge(QObject):
         return {"ok": True}
 
     def _apply_side_effects(self, key: str, value: Any) -> None:
+        if key == "audio_output_device":
+            self.audio.apply_output_setting()
+            return
         widget = self.ctx.get("widget")
         if widget is None:
             return
@@ -475,6 +481,14 @@ class Bridge(QObject):
             amap[prayer] = value
         self.settings.set("adhan_map", amap)
         return {"adhan_map": amap}
+
+    def audio_devices(self, args: dict | None = None) -> dict:
+        self.audio.refresh_devices()
+        return {
+            "devices": self.audio.devices(),
+            "selected": self.settings.get("audio_output_device") or "default",
+            "active": self.audio.active_device_name(),
+        }
 
     def test_notification(self, args: dict | None = None) -> dict:
         lang = self.settings.get("language") or "ar"

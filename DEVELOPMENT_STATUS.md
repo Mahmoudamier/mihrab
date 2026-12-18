@@ -109,9 +109,10 @@ Requirements from the brief, with current status:
 | Manual city search + custom coordinates/timezone | Done | settings → location |
 | Custom adhan audio import/rename/delete/preview | Done | `audio.py` |
 | Per-prayer adhan file, enable/disable, global + per-prayer volume | Done | settings → adhan |
+| Adhan output follows active Windows device (headphones/speakers), optional pinned device | Done | `audio.py`, settings → adhan |
 | Background adhan when minimized/closed to tray | Done | `main.py`, `scheduler.py`, `tray.py` |
 | Windows system tray + live next-prayer countdown (1 s) | Done | `tray.py` |
-| Optional floating countdown widget (drag, on-top, remembers position) | Done | `widget.py` |
+| Optional floating widget: next prayer, Hijri date, Islamic event countdown; configurable content (drag, on-top, remembers position) | Done | `widget.py`, `hijri.next_event`, settings → widget |
 | Next-prayer countdown updated every second in UI | Done | `app.js` clock, `pages/dashboard.js` |
 | GitHub Releases auto-update (manual + 24 h), notes, progress, postpone, confirm | Done | `updates.py`, settings → updates |
 | Secure update signatures | Done — SHA-256 mandatory; Ed25519 fail-closed when a public key is bundled | `updates.py`, `tools/sign_release.py` |
@@ -180,6 +181,38 @@ Requirements from the brief, with current status:
 15. Tests 35 → 37 (updater selects `MIHRAB-Setup.exe` + checksum/signature
     assets; build script and workflow publish the root installer).
 
+### Session 3 — widget content & Adhan audio routing
+
+16. **Floating widget content**: added today's Hijri date line (weekday +
+    formatted Hijri date, respecting `hijri_adjust`) and a live countdown to an
+    important Islamic event (`HijriService.next_event`, events: Ramadan,
+    Eid al-Fitr, Eid al-Adha, Arafah, Ashura, Hijri New Year, Mawlid,
+    Isra & Mi'raj, Laylat al-Qadr). The countdown ticks every second and is
+    continuous (`days · HH:MM:SS`), shows «اليوم» on the event day and picks
+    the next occurrence automatically or a user-selected event.
+17. **Widget settings**: new `floating_show_prayer`, `floating_show_hijri`,
+    `floating_show_event`, `floating_event` settings; switches and event
+    selector in Settings → Floating widget; checkable toggles and «إعدادات
+    الأداة…» in the widget right-click menu; widget height adapts to the
+    visible blocks and clamps itself on-screen.
+18. **Adhan audio routing fix**: `AudioService` now tracks the active Windows
+    output device (`QMediaDevices` `audioOutputsChanged` + 1.5 s poll, since
+    PySide6 does not expose `defaultAudioOutputChanged`), re-binds
+    `QAudioOutput` and the chime before each playback and mid-playback, and
+    resumes from the same position without emitting a spurious `finished`.
+    New `audio_output_device` setting (default = follow system) with a device
+    picker and refresh button in Settings → Adhan; `audio_devices` bridge
+    method; `audio_device` push event.
+19. Tests 37 → 50 (Hijri event dates/adjust/rollover, widget labels, setting
+    defaults, output-device selection helpers). Live device-switch check on
+    this machine: playback continued across Realtek speakers ↔ USB speakers
+    with no spurious finish; widget and settings verified in the real app.
+20. Production build refreshed: `MIHRAB-Setup.exe` (root, `dist-public\`,
+    `release\Mihrab-Setup-1.1.0.exe`) — 165,672,634 bytes, SHA-256
+    `781e596189ecbc80c2c4a8f9db5a25078fc480371d3b208e3967bbf53e0c464f`;
+    frozen smoke test and silent install/uninstall from the root installer
+    passed (rc 0, 4047 files, auto-relaunch, user data preserved).
+
 ---
 
 ## 5. Current build status
@@ -191,14 +224,14 @@ PySide6 6.12.0, PyInstaller 6.22.3, Inno Setup 6.7.3 (`ISCC.exe` under
 
 | Check | Result |
 | --- | --- |
-| Unit tests | **37 / 37 passed** (`python -m unittest discover -s tests -v`) |
-| UI flow harness (`tools/ui_flow.py`) | **All 16 steps passed** (see `tools/flow-shotsD/`) |
+| Unit tests | **50 / 50 passed** (`python -m unittest discover -s tests -v`) |
+| UI flow harness (`tools/ui_flow.py`) | **All 16 steps passed** (see `tools/flow-shotsE/`) |
 | Dev entry point (`python app/main.py`) | Boots, logs `Web UI loaded`, second instance exits 0 |
 | Frozen app (`dist/Mihrab/Mihrab.exe`) | Boots, logs `Web UI loaded`; mutex present; second instance exits 0; ~252 MB RAM with window open |
 | PyInstaller output | `dist/Mihrab/` — 612 MB (QtWebEngine) |
-| User-facing installer | **`MIHRAB-Setup.exe` in the project root** — 165,676,818 bytes |
+| User-facing installer | **`MIHRAB-Setup.exe` in the project root** — 165,672,634 bytes |
 | Clean publish folder | `dist-public/` — `MIHRAB-Setup.exe`, `MIHRAB-Setup.exe.sha256`, `SHA256SUMS.txt` (all three installer copies byte-identical) |
-| Installer SHA-256 | `5dc3b6f78240b0d4f398349ffdf75cfc6c0bf3968602980df36ab134bda46f1b` |
+| Installer SHA-256 | `781e596189ecbc80c2c4a8f9db5a25078fc480371d3b208e3967bbf53e0c464f` |
 | Versioned build artifact | `release/Mihrab-Setup-1.1.0.exe` + `.exe.sha256` + `SHA256SUMS.txt` |
 | Silent install from root | rc 0, 4047 files, `Mihrab.exe` + `unins000.exe` present, app auto-relaunched (`Web UI loaded`) |
 | Silent uninstall test | rc 0, install dir removed, user data folder preserved |

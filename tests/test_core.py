@@ -22,6 +22,7 @@ TEST_HOME = Path(tempfile.mkdtemp(prefix="mihrab-tests-"))
 os.environ["MIHRAB_HOME"] = str(TEST_HOME)
 
 from app.core.azkar import AzkarService  # noqa: E402
+from app.core.audio import choose_output_device, device_key  # noqa: E402
 from app.core.backup import BackupService  # noqa: E402
 from app.core.db import Database  # noqa: E402
 from app.core.hijri import HijriService  # noqa: E402
@@ -33,6 +34,7 @@ from app.core.settings import Settings  # noqa: E402
 from app.core.tasbeeh import TasbeehService  # noqa: E402
 from app.core import updates as updates_mod  # noqa: E402
 from app.core.updates import UpdateError, UpdateService, is_newer, parse_version  # noqa: E402
+from app.ui.widget import days_label, remaining_days_label  # noqa: E402
 
 from PySide6.QtCore import QObject, Signal  # noqa: E402
 
@@ -577,6 +579,129 @@ class TestUpdates(unittest.TestCase):
             self.assertFalse(service.queue_install())
         finally:
             db.close()
+
+
+class TestHijriEvents(unittest.TestCase):
+    def test_event_catalog(self):
+        keys = [e["key"] for e in HijriService(lambda: 0).events()]
+        for key in ("ramadan", "eid_fitr", "eid_adha", "arafah", "ashura", "hijri_new_year"):
+            self.assertIn(key, keys)
+
+    def test_next_ramadan(self):
+        ev = HijriService(lambda: 0).next_event("ramadan", date(2026, 12, 18))
+        self.assertEqual(ev["key"], "ramadan")
+        self.assertEqual(ev["date"], "2027-02-08")
+        self.assertEqual(ev["days"], 52)
+        self.assertEqual(ev["hijri"]["day"], 1)
+        self.assertEqual(ev["hijri"]["month"], 9)
+        self.assertFalse(ev["isToday"])
+
+    def test_auto_picks_earliest_event(self):
+        h = HijriService(lambda: 0)
+        today = date(2026, 12, 18)
+        ev = h.next_event("auto", today)
+        self.assertEqual(ev["key"], "isra_miraj")
+        self.assertEqual(ev["date"], "2027-01-05")
+        for e in h.events():
+            other = h.next_event(e["key"], today)
+            self.assertGreaterEqual(other["date"], ev["date"])
+
+    def test_event_today_and_rollover(self):
+        h = HijriService(lambda: 0)
+        today = h.next_event("ramadan", date(2027, 2, 8))
+        self.assertTrue(today["isToday"])
+        self.assertEqual(today["days"], 0)
+        after = h.next_event("ramadan", date(2027, 2, 9))
+        self.assertEqual(after["hijriYear"], 1449)
+        self.assertEqual(after["date"], "2028-01-28")
+        self.assertEqual(after["days"], 353)
+
+    def test_hijri_adjust_shifts_event(self):
+        shifted = HijriService(lambda: 1).next_event("ramadan", date(2026, 12, 18))
+        self.assertEqual(shifted["date"], "2027-02-07")
+        self.assertEqual(shifted["days"], 51)
+
+    def test_unknown_event_falls_back_to_auto(self):
+        ev = HijriService(lambda: 0).next_event("does_not_exist", date(2026, 12, 18))
+        self.assertEqual(ev["key"], "isra_miraj")
+
+
+class TestWidgetHelpers(unittest.TestCase):
+    def test_days_label_arabic(self):
+        self.assertEqual(days_label(0, "ar"), "اليوم")
+        self.assertEqual(days_label(1, "ar"), "غدًا")
+        self.assertEqual(days_label(2, "ar"), "بعد يومين")
+        self.assertEqual(days_label(5, "ar"), "بعد 5 أيام")
+        self.assertEqual(days_label(11, "ar"), "بعد 11 يومًا")
+        self.assertEqual(days_label(52, "ar"), "بعد 52 يومًا")
+
+    def test_days_label_english(self):
+        self.assertEqual(days_label(0, "en"), "Today")
+        self.assertEqual(days_label(1, "en"), "Tomorrow")
+        self.assertEqual(days_label(9, "en"), "in 9 days")
+
+    def test_remaining_days_label(self):
+        self.assertEqual(remaining_days_label(1, "ar"), "بعد يوم")
+        self.assertEqual(remaining_days_label(2, "ar"), "بعد يومين")
+        self.assertEqual(remaining_days_label(5, "ar"), "بعد 5 أيام")
+        self.assertEqual(remaining_days_label(51, "ar"), "بعد 51 يومًا")
+        self.assertEqual(remaining_days_label(1, "en"), "in 1 day")
+        self.assertEqual(remaining_days_label(51, "en"), "in 51 days")
+
+    def test_widget_and_audio_setting_defaults(self):
+        db, settings, *_ = make_services()
+        try:
+            self.assertTrue(settings.get("floating_show_prayer"))
+            self.assertTrue(settings.get("floating_show_hijri"))
+            self.assertTrue(settings.get("floating_show_event"))
+            self.assertEqual(settings.get("floating_event"), "auto")
+            self.assertEqual(settings.get("audio_output_device"), "default")
+        finally:
+            db.close()
+
+
+class _FakeDevice:
+    def __init__(self, key, name="", default=False, null=False):
+        self._key = key
+        self._name = name
+        self._default = default
+        self._null = null
+
+    def id(self):
+        return self._key.encode()
+
+    def description(self):
+        return self._name
+
+    def isDefault(self):
+        return self._default
+
+    def isNull(self):
+        return self._null
+
+
+class TestAudioRouting(unittest.TestCase):
+    def test_choose_prefers_pinned_then_default_then_first(self):
+        speakers = _FakeDevice("spk", "Speakers", default=True)
+        headphones = _FakeDevice("hp", "Headphones")
+        devices = [speakers, headphones]
+        self.assertIs(choose_output_device(devices, "default", speakers), speakers)
+        self.assertIs(choose_output_device(devices, "hp", speakers), headphones)
+        # pinned device unplugged -> fall back to the active system default
+        self.assertIs(choose_output_device([speakers], "hp", speakers), speakers)
+        # no default reported -> first available
+        self.assertIs(choose_output_device([headphones], "default", None), headphones)
+        self.assertIsNone(choose_output_device([], "default", None))
+
+    def test_null_default_is_ignored(self):
+        headphones = _FakeDevice("hp", "Headphones", default=True)
+        null = _FakeDevice("", "", null=True)
+        self.assertIs(choose_output_device([headphones], "default", null), headphones)
+
+    def test_device_key_handles_null_and_missing(self):
+        self.assertEqual(device_key(_FakeDevice("abc")), "abc")
+        self.assertEqual(device_key(None), "")
+        self.assertEqual(device_key(_FakeDevice("x", null=True)), "")
 
 
 class TestLocationErrors(unittest.TestCase):

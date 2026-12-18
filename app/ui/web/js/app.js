@@ -49,6 +49,8 @@
     M.state.asrLabels = data.asrLabels || {};
     M.state.highLatLabels = data.highLatLabels || {};
     M.state.hijri = data.hijri || {};
+    M.state.events = data.events || [];
+    M.state.audioDevices = data.audioDevices || [];
     M.state.azkar = data.azkar || {};
     M.state.tasbeeh = data.tasbeeh || {};
     M.state.adhan = data.adhan || { files: [], logs: [] };

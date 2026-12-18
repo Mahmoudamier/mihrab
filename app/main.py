@@ -171,6 +171,7 @@ def main() -> int:
     audio.failed.connect(lambda msg: bridge.push("audio_error", {"message": msg}))
     audio.preview_started.connect(lambda name: bridge.push("preview", {"playing": True, "file": name}))
     audio.preview_stopped.connect(lambda: bridge.push("preview", {"playing": False}))
+    audio.device_changed.connect(lambda did, name: bridge.push("audio_device", {"id": did, "name": name}))
     settings.changed.connect(lambda key: bridge.push("setting_changed", {"key": key}))
     prayer.times_changed.connect(lambda: bridge.push("times_changed", {}))
     notify.clicked.connect(window.show_window)

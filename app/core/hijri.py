@@ -19,6 +19,21 @@ MONTHS_EN = [
 WEEKDAYS_AR = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
 WEEKDAYS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
+# Key Islamic dates used by the floating widget's event countdown. These are
+# shown as calendar dates only (no religious rulings or formulas are implied).
+EVENTS: list[dict[str, Any]] = [
+    {"key": "hijri_new_year", "month": 1, "day": 1, "ar": "بداية السنة الهجرية", "en": "Hijri New Year"},
+    {"key": "ashura", "month": 1, "day": 10, "ar": "يوم عاشوراء", "en": "Day of Ashura"},
+    {"key": "mawlid", "month": 3, "day": 12, "ar": "المولد النبوي", "en": "Mawlid"},
+    {"key": "isra_miraj", "month": 7, "day": 27, "ar": "الإسراء والمعراج", "en": "Isra and Mi'raj"},
+    {"key": "ramadan", "month": 9, "day": 1, "ar": "شهر رمضان", "en": "Ramadan"},
+    {"key": "laylat_qadr", "month": 9, "day": 27, "ar": "ليلة القدر (مرجّحة)", "en": "Laylat al-Qadr (likely)"},
+    {"key": "eid_fitr", "month": 10, "day": 1, "ar": "عيد الفطر", "en": "Eid al-Fitr"},
+    {"key": "arafah", "month": 12, "day": 9, "ar": "يوم عرفة", "en": "Day of Arafah"},
+    {"key": "eid_adha", "month": 12, "day": 10, "ar": "عيد الأضحى", "en": "Eid al-Adha"},
+]
+EVENT_KEYS = tuple(e["key"] for e in EVENTS)
+
 OCCASIONS: dict[tuple[int, int], dict[str, Any]] = {
     (1, 1): {"ar": "بداية السنة الهجرية", "en": "Hijri New Year", "kind": "occasion"},
     (1, 10): {"ar": "يوم عاشوراء", "en": "Day of Ashura", "kind": "occasion"},
@@ -158,3 +173,64 @@ class HijriService:
                 "length": self.month_length(hy, m),
             })
         return out
+
+    # ----------------------------------------------------------------- events
+    def events(self) -> list[dict[str, Any]]:
+        """Catalog of key Islamic dates that can be shown in the widget."""
+        return [{"key": e["key"], "ar": e["ar"], "en": e["en"]} for e in EVENTS]
+
+    def _event_date(self, event: dict[str, Any], hy: int) -> Date | None:
+        """Gregorian date on which ``event`` falls in Hijri year ``hy``.
+
+        The Hijri adjustment setting shifts displayed Hijri dates forward by N
+        days, so the corresponding Gregorian date moves backwards by N days.
+        """
+        try:
+            if event["day"] > self.month_length(hy, event["month"]):
+                return None
+            g = Hijri(hy, event["month"], event["day"]).to_gregorian()
+            return Date(g.year, g.month, g.day) - timedelta(days=self.adjust)
+        except Exception:
+            return None
+
+    def next_event(self, key: str | None = "auto", today: Date | None = None) -> dict[str, Any]:
+        """Return the next occurrence of an Islamic event.
+
+        ``key`` is an event key from :data:`EVENTS` or ``"auto"`` for whichever
+        event comes first. Occurrences on ``today`` count as the next event
+        (``days == 0`` / ``isToday == True``). Returns ``{}`` when unavailable.
+        """
+        today = today or Date.today()
+        wanted = (key or "auto").strip()
+        catalog = EVENTS if wanted in ("", "auto") else [e for e in EVENTS if e["key"] == wanted]
+        if not catalog:
+            catalog = EVENTS
+        try:
+            h = self.from_gregorian(today + timedelta(days=self.adjust))
+        except Exception:
+            return {}
+        best: tuple[Date, dict[str, Any], int] | None = None
+        for event in catalog:
+            for hy in (h.year, h.year + 1, h.year + 2):
+                d = self._event_date(event, hy)
+                if d is None or d < today:
+                    continue
+                if best is None or d < best[0]:
+                    best = (d, event, hy)
+                break
+        if best is None:
+            return {}
+        d, event, hy = best
+        info = self.today(d)
+        days = (d - today).days
+        return {
+            "key": event["key"],
+            "ar": event["ar"],
+            "en": event["en"],
+            "date": d.isoformat(),
+            "days": days,
+            "isToday": days == 0,
+            "hijriYear": hy,
+            "hijri": info,
+            "selected": wanted or "auto",
+        }

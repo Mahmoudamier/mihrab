@@ -343,8 +343,19 @@
             ${f.builtin ? '' : `<button class="tool-btn" data-delete="${f.id}" title="${M.t('common.delete')}">${M.icon('trash', 14)}</button>`}
           </div></div>`).join('');
 
+      const devices = M.state.audioDevices || [];
+      const selectedDev = s.audio_output_device || 'default';
+      const activeDev = (devices.find((d) => d.isActive) || {}).name || '';
+      const devOptions = `<option value="default" ${selectedDev === 'default' ? 'selected' : ''}>${M.t('set.audioOutputDefault')}</option>` +
+        devices.map((d) => `<option value="${M.escape(d.id)}" ${selectedDev === d.id ? 'selected' : ''}>${M.escape(d.name)}${d.isDefault ? ' — ' + M.t('set.adhanDefault') : ''}</option>`).join('');
+      const activeNote = activeDev ? ` · ${M.t('set.audioOutputActive')}: ${activeDev}` : '';
+
       return `${card(M.t('set.adhan'), M.t('set.adhanEnabledDesc'), `
           ${M.switchRow('adhan_enabled', M.t('set.adhanEnabled'), M.t('set.adhanEnabledDesc'), !!s.adhan_enabled)}
+          ${M.settingRow(M.t('set.audioOutput'), M.t('set.audioOutputDesc') + activeNote, `<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            <select class="input" style="width:320px;max-width:46vw" data-setting="audio_output_device">${devOptions}</select>
+            <button class="btn ghost small" id="refreshAudioDevices" title="${M.t('set.audioOutputRefresh')}">${M.icon('rotate', 14)}</button>
+          </div>`)}
           <div class="setting-row"><div><div class="s-label">${M.t('set.adhanVolume')}</div>
             <div class="s-desc">${M.t('set.adhanVolumeDesc')}</div></div>
             <div class="s-control"><div class="range-row" style="width:220px">
@@ -443,6 +454,30 @@
           M.toast(res.started ? M.t('toast.adhanTest') : M.t('toast.noAudio'), res.started ? '' : 'error');
         } catch (e) { M.toast(e.message, 'error'); }
       });
+      const refreshDev = M.qs('#refreshAudioDevices', panel);
+      if (refreshDev) refreshDev.addEventListener('click', async () => {
+        try {
+          const res = await M.request('audio_devices', {});
+          M.state.audioDevices = res.devices || [];
+          M.toast(M.t('toast.savedOne'));
+          this.renderPanel();
+        } catch (e) { M.toast(e.message, 'error'); }
+      });
+      const devSelect = panel.querySelector('[data-setting="audio_output_device"]');
+      if (devSelect) devSelect.addEventListener('change', () => {
+        // Re-render after M.setSetting has persisted the choice and the audio
+        // service has re-routed, so the "active output" label stays in sync.
+        setTimeout(() => { if (this.section === 'adhan') this.renderPanel(); }, 350);
+      });
+      // Refresh the device list whenever the Adhan page opens so newly
+      // connected headphones/speakers show up without restarting Mihrab.
+      M.request('audio_devices', {}).then((res) => {
+        const fresh = res.devices || [];
+        const sig = (list) => JSON.stringify(list.map((d) => [d.id, d.name, !!d.isDefault]));
+        const before = sig(M.state.audioDevices || []);
+        M.state.audioDevices = fresh;
+        if (fresh.length && sig(fresh) !== before && this.section === 'adhan') this.renderPanel();
+      }).catch(() => {});
       const stopTest = M.qs('#stopAdhanTest', panel);
       if (stopTest) stopTest.addEventListener('click', async () => {
         try { await M.request('adhan_stop', {}); M.toast(M.t('toast.adhanStopped')); } catch (e) { /* ignore */ }
@@ -462,6 +497,11 @@
       const s = M.state.settings;
       const st = M.state.widget || {};
       const shown = !!st.shown;
+      const showEvent = s.floating_show_event !== false;
+      const lang = M.lang();
+      const events = M.state.events || [];
+      const eventOptions = [{ value: 'auto', label: M.t('set.widgetEventAuto') }]
+        .concat(events.map((e) => ({ value: e.key, label: lang === 'ar' ? (e.ar || e.en) : (e.en || e.ar) })));
       return `${card(M.t('set.widget'), M.t('set.widgetDesc'), `
           ${M.switchRow('floating_widget', M.t('set.widgetShow'), M.t('set.widgetShowDesc'), !!s.floating_widget)}
           ${M.switchRow('floating_always_on_top', M.t('set.widgetTop'), M.t('set.widgetTopDesc'), s.floating_always_on_top !== false)}
@@ -470,6 +510,14 @@
             <button class="btn ghost small" id="widgetHide" ${shown ? '' : 'disabled'}>${M.icon('eye-off', 14)} ${M.t('set.widgetHideNow')}</button>
           </div>
           <div class="notice" style="margin-top:12px">${M.icon('info', 16)}<div>${M.t('set.widgetHint')}</div></div>
+        `)}
+        ${card(M.t('set.widgetContent'), M.t('set.widgetContentDesc'), `
+          ${M.switchRow('floating_show_prayer', M.t('set.widgetPrayer'), M.t('set.widgetPrayerDesc'), s.floating_show_prayer !== false)}
+          ${M.switchRow('floating_show_hijri', M.t('set.widgetHijri'), M.t('set.widgetHijriDesc'), s.floating_show_hijri !== false)}
+          ${M.switchRow('floating_show_event', M.t('set.widgetEvent'), M.t('set.widgetEventDesc'), showEvent)}
+          <div id="widgetEventWrap" style="${showEvent ? '' : 'opacity:.5;pointer-events:none'}">
+            ${M.settingRow(M.t('set.widgetEventPick'), showEvent ? M.t('set.widgetEventPickDesc') : M.t('set.widgetEventOffHint'), M.select('floating_event', s.floating_event || 'auto', eventOptions, 'wide-select'))}
+          </div>
         `)}`;
     },
 
@@ -493,6 +541,13 @@
           M.toast(M.t('set.widgetHidden'));
           this.renderPanel();
         } catch (e) { M.toast(e.message, 'error'); }
+      });
+      const evSwitch = panel.querySelector('[data-setting="floating_show_event"]');
+      const evWrap = M.qs('#widgetEventWrap', panel);
+      if (evSwitch && evWrap) evSwitch.addEventListener('change', () => {
+        const on = evSwitch.checked;
+        evWrap.style.opacity = on ? '' : '.5';
+        evWrap.style.pointerEvents = on ? '' : 'none';
       });
     },
 
@@ -739,6 +794,9 @@
         if (this.section === 'widget' && (key === 'floating_widget' || key === 'floating_always_on_top')) {
           this.renderPanel();
         }
+      }
+      if (name === 'audio_device' && data) {
+        (M.state.audioDevices || []).forEach((d) => { d.isActive = d.id === data.id; });
       }
     },
   };
